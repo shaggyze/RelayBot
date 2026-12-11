@@ -9,6 +9,11 @@ const BOT_OWNER_ID = '182938628643749888';
 const PORT = 8898, HOST = '192.168.0.14';
 const DIRS = ['BOTH', 'SEND_ONLY', 'RECEIVE_ONLY'];
 
+try { db.exec(`CREATE TABLE IF NOT EXISTS panel_audit (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, actor_id TEXT, is_owner INTEGER, action TEXT, params TEXT, result TEXT)`); } catch(e){ console.error('[API] audit table:', e.message); }
+const MUTATING = new Set(['set_direction','set_brand','toggle_webhook_relay','set_cross_mentions','set_cross_replies','block','unblock','map_role','kick_server','create_group','delete_group','link_channel','unlink_channel','send_message','supporter_refresh']);
+const _auditStmt = db.prepare('INSERT INTO panel_audit (ts, actor_id, is_owner, action, params, result) VALUES (?,?,?,?,?,?)');
+function audit(a, action, params, out){ try { const p = { ...(params||{}) }; if (p.content) p.content = String(p.content).slice(0,200); if (p.secret) delete p.secret; _auditStmt.run(Date.now(), a.user_id||null, a.is_owner?1:0, action, JSON.stringify(p), JSON.stringify(out).slice(0,500)); } catch(e){} }
+
 const groupByName = n => db.prepare('SELECT group_id, group_name, owner_user_id, owner_guild_id, disable_cross_mentions FROM relay_groups WHERE group_name = ?').get(n);
 const groupById  = id => db.prepare('SELECT group_id, group_name, owner_user_id, owner_guild_id FROM relay_groups WHERE group_id = ?').get(id);
 const chan = id => db.prepare('SELECT channel_id, guild_id, group_id FROM linked_channels WHERE channel_id = ?').get(id);
@@ -125,6 +130,11 @@ async function handle(client, action, p, a){
       if(!a.is_owner) return {error:'forbidden'};
       return { ok:true, ...supporters.getSupporterDetail() };
     }
+    case 'get_audit': {
+      if(!a.is_owner) return {error:'forbidden'};
+      const rows = db.prepare('SELECT ts, actor_id, is_owner, action, params, result FROM panel_audit ORDER BY id DESC LIMIT 200').all();
+      return { ok:true, count:rows.length, entries: rows };
+    }
     case 'supporter_refresh': {
       if(!a.is_owner) return {error:'forbidden'};
       await supporters.fetchSupporterIds();
@@ -157,7 +167,7 @@ module.exports = function(client){
       let j; try{ j=JSON.parse(body||'{}'); }catch(e){ res.writeHead(400); return res.end('{"error":"bad json"}'); }
       if(!SECRET || j.secret!==SECRET){ res.writeHead(403); return res.end('{"error":"forbidden"}'); }
       const a=j.actor||{}; a.is_owner = a.is_owner===true || a.user_id===BOT_OWNER_ID;
-      try{ const out=await handle(client, j.action, j.params||{}, a); res.writeHead(out.error?400:200); res.end(JSON.stringify(out)); }
+      try{ const out=await handle(client, j.action, j.params||{}, a); if (MUTATING.has(j.action)) audit(a, j.action, j.params||{}, out); res.writeHead(out.error?400:200); res.end(JSON.stringify(out)); }
       catch(e){ res.writeHead(500); res.end(JSON.stringify({error:String(e.message||e)})); }
     });
   });
