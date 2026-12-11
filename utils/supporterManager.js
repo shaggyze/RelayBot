@@ -2,9 +2,9 @@
 const https = require('https');
 const db = require('../db/database.js');
 const { version } = require('../package.json');
-const WEBHOOK_URL = 'https://shaggyze.website/RelayBot/webhook.php';
-const PATRON_LIST_URL = 'https://shaggyze.website/RelayBot/patrons.txt';
-const VOTER_LIST_URL = 'https://shaggyze.website/RelayBot/voters.txt';
+const WEBHOOK_URL = 'https://www.shaggyze.website/RelayBot/webhook.php';
+const PATRON_LIST_URL = 'https://www.shaggyze.website/RelayBot/patrons.txt';
+const VOTER_LIST_URL = 'https://www.shaggyze.website/RelayBot/voters.txt';
 
 // Master list of User IDs (Patrons + Voters + Personal Subs)
 let allSupporterIds = new Set();
@@ -77,31 +77,25 @@ async function fetchSupporterIds() {
             fetchFile(VOTER_LIST_URL)
         ]);
 
-        const newSet = new Set();
-        patronData.split(/\s+/).forEach(id => { if(id) newSet.add(id); });
+        const patrons = new Set();
+        patronData.split(/\s+/).forEach(id => { if(id) patrons.add(id); });
+        const voters = new Set();
         voterData.split(/\s+/).forEach(line => {
             const userId = line.split(',')[0];
-            if (userId) newSet.add(userId);
+            if (userId) voters.add(userId);
         });
-
-        // Merge with existing API subscribers (handled by setApiSubscribers)
-        // We do this by keeping a separate set for API subs internally if needed, 
-        // or just trusting the flow. For now, let's just update the main set.
-        // Note: To keep API subs from being wiped by text file updates, 
-        // we should ideally store them separately.
-        // For simplicity here, we assume setApiSubscribers merges INTO this.
-        
-        // Actually, let's keep the previous logic of two sets to be safe.
-        textFileSupporters = newSet; 
+        patronIds = patrons;
+        voterIds = voters;
         rebuildCombinedSet();
-        
-        console.log(`[Supporters] Loaded ${newSet.size} IDs from text files.`);
+
+        console.log(`[Supporters] Loaded ${patrons.size} patrons, ${voters.size} voters.`);
     } catch (error) {
         console.error(`[Supporters] Failed to fetch text lists: ${error.message}`);
     }
 }
 
-let textFileSupporters = new Set();
+let patronIds = new Set();
+let voterIds = new Set();
 let apiSubscriberIds = new Set();
 
 function setApiSubscribers(idArray) {
@@ -110,11 +104,11 @@ function setApiSubscribers(idArray) {
 }
 
 function rebuildCombinedSet() {
-    allSupporterIds = new Set([...textFileSupporters, ...apiSubscriberIds]);
+    allSupporterIds = new Set([...patronIds, ...voterIds, ...apiSubscriberIds]);
 }
 
 function isSupporter(userId) {
-    return textFileSupporters.has(userId) || apiSubscriberIds.has(userId);
+    return patronIds.has(userId) || voterIds.has(userId) || apiSubscriberIds.has(userId);
 }
 
 // 2. [THE NEW FEATURE] Refresh Guild Cache
@@ -179,5 +173,16 @@ module.exports = {
     setApiSubscribers,
     refreshSupportedGuilds, // New export
     isGroupSupported,       // New export
-    getSupporterSet: () => allSupporterIds
+    getSupporterSet: () => allSupporterIds,
+    getSupporterDetail: () => {
+        const donors = new Set([...patronIds, ...apiSubscriberIds]);
+        return {
+            patrons: Array.from(patronIds),
+            voters: Array.from(voterIds),
+            api: Array.from(apiSubscriberIds),
+            donorTotal: donors.size,
+            total: allSupporterIds.size,
+            supportedGuilds: supportedGuildsCache.size
+        };
+    }
 };

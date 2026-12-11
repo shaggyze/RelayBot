@@ -2,6 +2,7 @@
 // Mirrors the Discord slash-command writes; permission re-checked against the live DB.
 const http = require('http');
 const db = require('./db/database.js');
+const supporters = require('./utils/supporterManager.js');
 
 const SECRET = process.env.RELAY_API_SECRET || '';
 const BOT_OWNER_ID = '182938628643749888';
@@ -113,6 +114,35 @@ async function handle(client, action, p, a){
         return { ok:true, scope:'all', guilds:targets.length, sent };
       }
       return {error:'bad scope'};
+    }
+    case 'stats': {
+      const d = supporters.getSupporterDetail();
+      const subs = db.prepare('SELECT COUNT(*) c FROM guild_subscriptions WHERE is_active=1').get().c;
+      const donors = new Set([...d.patrons, ...d.api]);
+      return { ok:true, patrons:d.patrons.length, voters:d.voters.length, subscribers:d.api.length, subscribedGuilds:subs, donorTotal: donors.size + subs, supporterTotal:d.total, headlineTotal: d.total + subs, guilds: client.guilds.cache.size };
+    }
+    case 'list_supporters': {
+      if(!a.is_owner) return {error:'forbidden'};
+      return { ok:true, ...supporters.getSupporterDetail() };
+    }
+    case 'supporter_refresh': {
+      if(!a.is_owner) return {error:'forbidden'};
+      await supporters.fetchSupporterIds();
+      supporters.refreshSupportedGuilds(client).catch(()=>{}); // background; guild sweep is slow
+      return { ok:true, refreshed:true, ...supporters.getSupporterDetail() };
+    }
+    case 'list_guilds': {
+      if(!a.is_owner) return {error:'forbidden'};
+      const subs = new Set(db.prepare('SELECT guild_id FROM guild_subscriptions WHERE is_active=1').all().map(r=>r.guild_id));
+      const guilds = client.guilds.cache.map(g => ({ id:g.id, name:g.name, members:g.memberCount, subscribed: subs.has(g.id) }))
+        .sort((x,y)=> y.members - x.members);
+      return { ok:true, count:guilds.length, guilds };
+    }
+    case 'subscription_status': {
+      if(!a.is_owner) return {error:'forbidden'};
+      const rows = db.prepare('SELECT guild_id, is_active, expires_at FROM guild_subscriptions ORDER BY is_active DESC').all();
+      const out = rows.map(r => ({ guild_id:r.guild_id, name: (client.guilds.cache.get(r.guild_id)||{}).name || null, is_active:!!r.is_active, expires_at:r.expires_at }));
+      return { ok:true, count:out.length, active: out.filter(r=>r.is_active).length, subscriptions:out };
     }
     default: return { error:'unknown action' };
   }
