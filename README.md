@@ -11,8 +11,19 @@
 
 RelayBot is designed for communities that span multiple Discord servers, like gaming alliances or project collaborations. It creates a seamless bridge, allowing members to communicate as if they were in the same channel.
 
+## 🆕 What's New in v4.3.0
+
+- Web admin panel at `shaggyze.website/RelayBot`: Discord login, stats, logs, duplicate and overlap health, and group management for the bot owner and server admins.
+- Authenticated bot API so panel actions (direction, brand, block, link, send) run live with per-actor permission checks.
+- `/group disable_mentions` and `/group disable_replies`: turn off cross-server mention pings and reply pings per group, which stops wrong-person pings.
+- Accurate supporter count on the homepage top-right: Patreon patrons plus subscribers plus subscribed servers, excluding 24-hour voters.
+- Site favicon set to the bot's Discord icon.
+
 ## ✨ Key Features
 
+- **Cross-Server Mention Control:** Disable cross-server `@user` and `@role` pings per group when mentions mislink to the wrong person or a non-member (`/group disable_mentions`), and separately disable cross-server reply pings to the replied-to author (`/group disable_replies`).
+- **Web Admin Panel:** A Discord-login panel at `shaggyze.website/RelayBot` for the bot owner and server admins to view stats, logs, duplicate/overlap health, and manage groups.
+- **Authenticated Bot API:** A LAN HTTP API lets the panel trigger live actions (direction, brand, block, link, send) with per-actor permission checks.
 - **Multi-Server Relaying:** Link channels from any number of servers into a single, shared communication group.
 - **Directional Relays:** Configure channels to be Send-Only, Receive-Only, or Both Ways, perfect for announcements or log channels.
 - **Full Message Syncing:** Messages, edits, deletes, replies, and attachments are all synced across relayed channels.
@@ -102,11 +113,25 @@ The bot uses **global groups**. One server creates the group, and others link to
 - `/relay toggle_auto_role`: Enables/disables automatic role creation and linking for this channel.
 - `/relay toggle_webhook_processing`: Toggles relaying messages from other bots/webhooks.
 
+**Group Owner Settings (`/group`):**
+- `/group disable_mentions group_name: <name> disable: <true/false>`: Stops cross-server `@user` and `@role` pings for a group. Relayed text still shows the mention name but pings nobody. Fixes wrong-person pings and dead-fallback mentions. Owner-only.
+- `/group disable_replies group_name: <name> disable: <true/false>`: Stops the cross-server reply ping to the replied-to author for a group. The reply embed still shows who was replied to, but the author is not pinged. Independent of `disable_mentions`. Owner-only.
+
 **Utility:**
 - `/stats`: Shows public activity statistics for the current channel's group.
 - `/invite`: Get a link to invite the bot to another server.
 - `/version`: Check the bot's current version.
 - `/vote`: Get links to vote for and support the bot.
+
+## 🖥️ Web Admin Panel
+
+A web panel at `shaggyze.website/RelayBot` logs in with Discord OAuth and scopes what each user sees.
+
+- **Bot owner:** sees every group, all logs, health, and full management controls.
+- **Server admins (Administrator or Manage Server) and group owners:** see their own servers' stats, logs, and group management.
+- **Guests (not logged in):** see no settings and no private group names.
+
+Panel writes go through an authenticated LAN HTTP API on the bot host (`api-server.js`, port 8898, shared-secret). The API re-checks every action against the live database, so panel permissions cannot exceed Discord permissions. The panel reads a 5-minute live SQLite snapshot plus weekly dated backups.
 
 ---
 
@@ -239,3 +264,17 @@ The bot is provided "as is", without warranty of any kind.
 
 ---
 *This bot was originally conceived by [YuRaNnNzZZ](https://github.com/YuRaNnNzZZ/discord-message-relay-bot) then ShaggyZE and has been refactored for public use.*
+
+---
+
+## 📝 Changelog
+
+### v4.3.0
+- Web admin panel (`shaggyze.website/RelayBot`): Discord-login, stats, logs, duplicate/overlap health, scoped to the viewer's servers; full view for the bot owner.
+- Authenticated bot HTTP API driving live panel actions, each re-checked against the database (bot owner, group owner, or guild admin).
+- `/group disable_mentions` and `/group disable_replies` with matching panel controls and a `disable_cross_mentions` / `disable_cross_replies` group setting.
+- Owner-only API reads: supporter breakdown, guild list, and subscription status, plus a live supporter refresh.
+- Homepage supporter count (Patreon patrons + subscribers + subscribed servers, excluding 24h voters).
+- Favicon set to the bot icon.
+
+Earlier version history is in the git commit log.
