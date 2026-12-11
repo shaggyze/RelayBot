@@ -13,7 +13,7 @@ RelayBot is designed for communities that span multiple Discord servers, like ga
 
 ## 🆕 What's New in v4.3.0
 
-- Web admin panel at `shaggyze.website/RelayBot`: Discord login, stats, logs, duplicate and overlap health, and group management for the bot owner and server admins.
+- Web admin panel at [shaggyze.website/RelayBot](https://shaggyze.website/RelayBot) : Discord login, stats, logs, duplicate and overlap health, and group management for the bot owner and server admins.
 - Authenticated bot API so panel actions (direction, brand, block, link, send) run live with per-actor permission checks.
 - `/group disable_mentions` and `/group disable_replies`: turn off cross-server mention pings and reply pings per group, which stops wrong-person pings.
 - Accurate supporter count on the homepage top-right: Patreon patrons plus subscribers plus subscribed servers, excluding 24-hour voters.
@@ -22,7 +22,7 @@ RelayBot is designed for communities that span multiple Discord servers, like ga
 ## ✨ Key Features
 
 - **Cross-Server Mention Control:** Disable cross-server `@user` and `@role` pings per group when mentions mislink to the wrong person or a non-member (`/group disable_mentions`), and separately disable cross-server reply pings to the replied-to author (`/group disable_replies`).
-- **Web Admin Panel:** A Discord-login panel at `shaggyze.website/RelayBot` for the bot owner and server admins to view stats, logs, duplicate/overlap health, and manage groups.
+- **Web Admin Panel:** A Discord-login panel at [shaggyze.website/RelayBot](https://shaggyze.website/RelayBot) for the bot owner and server admins to view stats, logs, duplicate/overlap health, and manage groups.
 - **Authenticated Bot API:** A LAN HTTP API lets the panel trigger live actions (direction, brand, block, link, send) with per-actor permission checks.
 - **Multi-Server Relaying:** Link channels from any number of servers into a single, shared communication group.
 - **Directional Relays:** Configure channels to be Send-Only, Receive-Only, or Both Ways, perfect for announcements or log channels.
