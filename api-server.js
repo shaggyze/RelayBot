@@ -38,6 +38,11 @@ async function handle(client, action, p, a){
       const v=p.disable?1:0;
       return { ok:true, disable_cross_mentions:v, changed: db.prepare('UPDATE relay_groups SET disable_cross_mentions=? WHERE group_id=?').run(v,g.group_id).changes };
     }
+    case 'set_cross_replies': {
+      const g=groupByName(p.group_name); if(!canGroup(g,a)) return {error:'forbidden'};
+      const v=p.disable?1:0;
+      return { ok:true, disable_cross_replies:v, changed: db.prepare('UPDATE relay_groups SET disable_cross_replies=? WHERE group_id=?').run(v,g.group_id).changes };
+    }
     case 'block': {
       const g=groupByName(p.group_name); if(!canGroup(g,a)) return {error:'forbidden'};
       return { ok:true, changed: db.prepare("INSERT OR IGNORE INTO group_blacklist (group_id, blocked_id, type) VALUES (?,?,'MANUAL')").run(g.group_id,String(p.target_id)).changes };

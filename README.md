@@ -24,7 +24,7 @@ RelayBot is designed for communities that span multiple Discord servers, like ga
 - **Customizable Branding:** Set a custom brand/tag for your server's relayed messages (e.g., `ShaggyZE [S1]`).
 - **Public Statistics:** View activity and engagement stats for your relay group.
 - **Easy Setup & Management:** All configuration is done through user-friendly `/` slash commands.
-- **Cross-Server Mention Control:** Disable cross-server `@user` and `@role` pings per group when mentions mislink to the wrong person or a non-member (`/group disable_mentions`).
+- **Cross-Server Mention Control:** Disable cross-server `@user` and `@role` pings per group when mentions mislink to the wrong person or a non-member (`/group disable_mentions`), and separately disable cross-server reply pings to the replied-to author (`/group disable_replies`).
 - **Web Admin Panel:** A Discord-login panel at `shaggyze.website/RelayBot` for the bot owner and server admins to view stats, logs, duplicate/overlap health, and manage groups.
 - **Authenticated Bot API:** A LAN HTTP API lets the panel trigger live actions (direction, brand, block, link, send) with per-actor permission checks.
 - **Scalable & Secure:** Built with a robust database backend to ensure every server's configuration is separate and secure.
@@ -107,6 +107,7 @@ The bot uses **global groups**. One server creates the group, and others link to
 
 **Group Owner Settings (`/group`):**
 - `/group disable_mentions group_name: <name> disable: <true/false>`: Stops cross-server `@user` and `@role` pings for a group. Relayed text still shows the mention name but pings nobody. Fixes wrong-person pings and dead-fallback mentions. Owner-only.
+- `/group disable_replies group_name: <name> disable: <true/false>`: Stops the cross-server reply ping to the replied-to author for a group. The reply embed still shows who was replied to, but the author is not pinged. Independent of `disable_mentions`. Owner-only.
 
 **Utility:**
 - `/stats`: Shows public activity statistics for the current channel's group.

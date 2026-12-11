@@ -81,7 +81,7 @@ module.exports = {
 				return;
 			}
 
-            const groupInfo = db.prepare('SELECT group_name, disable_cross_mentions FROM relay_groups WHERE group_id = ?').get(sourceChannelInfo.group_id);
+            const groupInfo = db.prepare('SELECT group_name, disable_cross_mentions, disable_cross_replies FROM relay_groups WHERE group_id = ?').get(sourceChannelInfo.group_id);
             if (!groupInfo) {
                 Logger.error('DB-ERROR', `Linked channel exists for deleted group ${sourceChannelInfo.group_id}. Cleanup required.`, executionId);
                 db.prepare('DELETE FROM linked_channels WHERE group_id = ?').run(sourceChannelInfo.group_id);
@@ -220,6 +220,7 @@ module.exports = {
             for (const target of targetChannels) {
                 let replyEmbed = null;
                 let replyPing = ''; 
+                let replyAuthorId = null;
                 let finalContent = filterContent;
                 let hasUnmappedRoles = false;
                 let safeFiles = [];
@@ -298,7 +299,8 @@ module.exports = {
                                         isMemberOfTarget = !!targetMember;
                                     }
                                 } catch { isMemberOfTarget = false; }
-                                if (isMemberOfTarget && !groupInfo.disable_cross_mentions) {
+                                if (isMemberOfTarget && !groupInfo.disable_cross_replies) {
+                                    replyAuthorId = originalAuthorId;
                                     replyPing = `<@${originalAuthorId}> `;
                                 }
                             }
@@ -348,7 +350,7 @@ module.exports = {
                     let fileNoticeString = "";
                     const sortedAttachments = Array.from(message.attachments.values()).sort((a, b) => a.size - b.size);
                     
-                    basePayloadForSizeCalc = { content: finalPayloadContent, username: username, avatarURL: avatarURL, embeds: [], allowedMentions: { parse: (groupInfo.disable_cross_mentions ? [] : ['roles', 'users']), repliedUser: false } }; 
+                    basePayloadForSizeCalc = { content: finalPayloadContent, username: username, avatarURL: avatarURL, embeds: [], allowedMentions: (() => { const o = { parse: (groupInfo.disable_cross_mentions ? [] : ['roles', 'users']), repliedUser: false }; if (replyPing && replyAuthorId && groupInfo.disable_cross_mentions) o.users = [replyAuthorId]; return o; })() }; 
                     if (replyEmbed) basePayloadForSizeCalc.embeds.push(replyEmbed);
                     basePayloadForSizeCalc.embeds.push(...message.embeds);
                     initialJsonSize = Buffer.byteLength(JSON.stringify(basePayloadForSizeCalc));
@@ -482,7 +484,7 @@ module.exports = {
                         embeds: payloadEmbeds,
                         username: username,
                         avatarURL: avatarURL,
-                        allowedMentions: { parse: (groupInfo.disable_cross_mentions ? [] : ['roles', 'users']), repliedUser: false },
+                        allowedMentions: (() => { const o = { parse: (groupInfo.disable_cross_mentions ? [] : ['roles', 'users']), repliedUser: false }; if (replyPing && replyAuthorId && groupInfo.disable_cross_mentions) o.users = [replyAuthorId]; return o; })(),
                         sticker_ids: stickerId ? [stickerId] : undefined,
                         tts: message.tts,
                         flags: message.flags.bitfield & (4096 | 4)
