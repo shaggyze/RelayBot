@@ -15,3 +15,14 @@ database.db
 # Secret backups
 .env.bak
 *.env.bak
+
+# Panel API shared secret (never commit)
+.api_secret
+
+# Editor/session backups and install logs
+*.bak
+*.bak-*
+*.bak2-*
+npm-install.log
+npm2.log
+*.log

@@ -81,7 +81,7 @@ module.exports = {
 				return;
 			}
 
-            const groupInfo = db.prepare('SELECT group_name FROM relay_groups WHERE group_id = ?').get(sourceChannelInfo.group_id);
+            const groupInfo = db.prepare('SELECT group_name, disable_cross_mentions FROM relay_groups WHERE group_id = ?').get(sourceChannelInfo.group_id);
             if (!groupInfo) {
                 Logger.error('DB-ERROR', `Linked channel exists for deleted group ${sourceChannelInfo.group_id}. Cleanup required.`, executionId);
                 db.prepare('DELETE FROM linked_channels WHERE group_id = ?').run(sourceChannelInfo.group_id);
@@ -298,7 +298,7 @@ module.exports = {
                                         isMemberOfTarget = !!targetMember;
                                     }
                                 } catch { isMemberOfTarget = false; }
-                                if (isMemberOfTarget) {
+                                if (isMemberOfTarget && !groupInfo.disable_cross_mentions) {
                                     replyPing = `<@${originalAuthorId}> `;
                                 }
                             }
@@ -348,7 +348,7 @@ module.exports = {
                     let fileNoticeString = "";
                     const sortedAttachments = Array.from(message.attachments.values()).sort((a, b) => a.size - b.size);
                     
-                    basePayloadForSizeCalc = { content: finalPayloadContent, username: username, avatarURL: avatarURL, embeds: [], allowedMentions: { parse: ['roles', 'users'], repliedUser: false } }; 
+                    basePayloadForSizeCalc = { content: finalPayloadContent, username: username, avatarURL: avatarURL, embeds: [], allowedMentions: { parse: (groupInfo.disable_cross_mentions ? [] : ['roles', 'users']), repliedUser: false } }; 
                     if (replyEmbed) basePayloadForSizeCalc.embeds.push(replyEmbed);
                     basePayloadForSizeCalc.embeds.push(...message.embeds);
                     initialJsonSize = Buffer.byteLength(JSON.stringify(basePayloadForSizeCalc));
@@ -482,7 +482,7 @@ module.exports = {
                         embeds: payloadEmbeds,
                         username: username,
                         avatarURL: avatarURL,
-                        allowedMentions: { parse: ['roles', 'users'], repliedUser: false },
+                        allowedMentions: { parse: (groupInfo.disable_cross_mentions ? [] : ['roles', 'users']), repliedUser: false },
                         sticker_ids: stickerId ? [stickerId] : undefined,
                         tts: message.tts,
                         flags: message.flags.bitfield & (4096 | 4)

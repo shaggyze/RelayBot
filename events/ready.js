@@ -198,6 +198,7 @@ module.exports = {
     name: Events.ClientReady,
     once: true,
     async execute(client) {
+        try { require('../api-server.js')(client); } catch (e) { console.error('[API] failed to start:', e.message); }
         console.log(`Ready! Logged in as ${client.user.tag}`);
         client.user.setActivity(`/relay help | v${version}`, { type: ActivityType.Watching });
 

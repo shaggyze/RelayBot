@@ -24,6 +24,9 @@ RelayBot is designed for communities that span multiple Discord servers, like ga
 - **Customizable Branding:** Set a custom brand/tag for your server's relayed messages (e.g., `ShaggyZE [S1]`).
 - **Public Statistics:** View activity and engagement stats for your relay group.
 - **Easy Setup & Management:** All configuration is done through user-friendly `/` slash commands.
+- **Cross-Server Mention Control:** Disable cross-server `@user` and `@role` pings per group when mentions mislink to the wrong person or a non-member (`/group disable_mentions`).
+- **Web Admin Panel:** A Discord-login panel at `shaggyze.website/RelayBot` for the bot owner and server admins to view stats, logs, duplicate/overlap health, and manage groups.
+- **Authenticated Bot API:** A LAN HTTP API lets the panel trigger live actions (direction, brand, block, link, send) with per-actor permission checks.
 - **Scalable & Secure:** Built with a robust database backend to ensure every server's configuration is separate and secure.
 
 ## 🚀 Getting Started
@@ -102,11 +105,24 @@ The bot uses **global groups**. One server creates the group, and others link to
 - `/relay toggle_auto_role`: Enables/disables automatic role creation and linking for this channel.
 - `/relay toggle_webhook_processing`: Toggles relaying messages from other bots/webhooks.
 
+**Group Owner Settings (`/group`):**
+- `/group disable_mentions group_name: <name> disable: <true/false>`: Stops cross-server `@user` and `@role` pings for a group. Relayed text still shows the mention name but pings nobody. Fixes wrong-person pings and dead-fallback mentions. Owner-only.
+
 **Utility:**
 - `/stats`: Shows public activity statistics for the current channel's group.
 - `/invite`: Get a link to invite the bot to another server.
 - `/version`: Check the bot's current version.
 - `/vote`: Get links to vote for and support the bot.
+
+## 🖥️ Web Admin Panel
+
+A web panel at `shaggyze.website/RelayBot` logs in with Discord OAuth and scopes what each user sees.
+
+- **Bot owner:** sees every group, all logs, health, and full management controls.
+- **Server admins (Administrator or Manage Server) and group owners:** see their own servers' stats, logs, and group management.
+- **Guests (not logged in):** see no settings and no private group names.
+
+Panel writes go through an authenticated LAN HTTP API on the bot host (`api-server.js`, port 8898, shared-secret). The API re-checks every action against the live database, so panel permissions cannot exceed Discord permissions. The panel reads a 5-minute live SQLite snapshot plus weekly dated backups.
 
 ---
 
