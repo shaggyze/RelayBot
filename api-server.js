@@ -13,6 +13,17 @@ try { db.exec(`CREATE TABLE IF NOT EXISTS panel_audit (id INTEGER PRIMARY KEY AU
 const MUTATING = new Set(['set_direction','set_brand','toggle_webhook_relay','set_cross_mentions','set_cross_replies','block','unblock','map_role','kick_server','create_group','delete_group','link_channel','unlink_channel','send_message','supporter_refresh']);
 const _auditStmt = db.prepare('INSERT INTO panel_audit (ts, actor_id, is_owner, action, params, result) VALUES (?,?,?,?,?,?)');
 function audit(a, action, params, out){ try { const p = { ...(params||{}) }; if (p.content) p.content = String(p.content).slice(0,200); if (p.secret) delete p.secret; _auditStmt.run(Date.now(), a.user_id||null, a.is_owner?1:0, action, JSON.stringify(p), JSON.stringify(out).slice(0,500)); } catch(e){} }
+try { db.exec(`CREATE TABLE IF NOT EXISTS name_cache (id TEXT PRIMARY KEY, kind TEXT, name TEXT, updated_at INTEGER)`); } catch(e){ console.error('[API] name_cache:', e.message); }
+const _memName = new Map(); // id -> {name, exp}  (L1, 5 min)
+const _nameGetStmt = db.prepare('SELECT name, updated_at FROM name_cache WHERE id=?');
+const _nameSetStmt = db.prepare('INSERT INTO name_cache (id, kind, name, updated_at) VALUES (?,?,?,?) ON CONFLICT(id) DO UPDATE SET kind=excluded.kind, name=excluded.name, updated_at=excluded.updated_at');
+const _NAME_TTL = 7*24*3600*1000; // DB entries refreshed weekly
+const _rl = new Map(); // ip -> {count, reset}
+const RL_MAX = 240, RL_WIN = 60000; // 240 requests / 60s per IP
+function rateLimited(ip){ const now=Date.now(); let e=_rl.get(ip); if(!e||e.reset<now){ e={count:0,reset:now+RL_WIN}; _rl.set(ip,e);} e.count++; if(_rl.size>5000){ for(const [k,v] of _rl){ if(v.reset<now) _rl.delete(k); } } return e.count>RL_MAX; }
+function memName(id){ const e=_memName.get(id); if(e && e.exp>Date.now()) return e.name; return undefined; }
+function dbName(id){ const r=_nameGetStmt.get(id); if(r && (Date.now()-r.updated_at)<_NAME_TTL) return r.name; return undefined; }
+function saveName(id, kind, name){ try{ _nameSetStmt.run(id, kind, name, Date.now()); }catch(e){} _memName.set(id,{name,exp:Date.now()+300000}); }
 
 const groupByName = n => db.prepare('SELECT group_id, group_name, owner_user_id, owner_guild_id, disable_cross_mentions FROM relay_groups WHERE group_name = ?').get(n);
 const groupById  = id => db.prepare('SELECT group_id, group_name, owner_user_id, owner_guild_id FROM relay_groups WHERE group_id = ?').get(id);
@@ -135,6 +146,27 @@ async function handle(client, action, p, a){
       const rows = db.prepare('SELECT ts, actor_id, is_owner, action, params, result FROM panel_audit ORDER BY id DESC LIMIT 200').all();
       return { ok:true, count:rows.length, entries: rows };
     }
+    case 'resolve': {
+      if(!a.is_owner) return {error:'forbidden'};
+      const out = { guilds:{}, channels:{}, users:{} };
+      let _fetched = 0; const _MAXF = 100; // cap live Discord lookups per call
+      const resolveOne = async (rawId, kind) => {
+        const id = String(rawId);
+        let n = memName(id); if (n !== undefined) return n;
+        n = dbName(id); if (n !== undefined) { _memName.set(id,{name:n,exp:Date.now()+300000}); return n; }
+        try {
+          if (kind==='guild') { const g=client.guilds.cache.get(id); n = g?g.name:null; }
+          else if (kind==='channel') { let c=client.channels.cache.get(id); if(!c && _fetched<_MAXF){ _fetched++; c=await client.channels.fetch(id).catch(()=>null); } else if(!c){ return null; } n = c?(c.name||null):null; }
+          else { let u=client.users.cache.get(id); if(!u && _fetched<_MAXF){ _fetched++; u=await client.users.fetch(id).catch(()=>null); } else if(!u){ return null; } n = u?u.username:null; }
+        } catch(e){ n=null; }
+        saveName(id, kind, n);
+        return n;
+      };
+      for (const id of (p.guilds||[]).slice(0,300)) out.guilds[id] = await resolveOne(id,'guild');
+      for (const id of (p.channels||[]).slice(0,300)) out.channels[id] = await resolveOne(id,'channel');
+      for (const id of (p.users||[]).slice(0,300)) out.users[id] = await resolveOne(id,'user');
+      return { ok:true, ...out };
+    }
     case 'supporter_refresh': {
       if(!a.is_owner) return {error:'forbidden'};
       await supporters.fetchSupporterIds();
@@ -161,6 +193,8 @@ async function handle(client, action, p, a){
 module.exports = function(client){
   const server = http.createServer((req,res)=>{
     if(req.method!=='POST'){ res.writeHead(405); return res.end('POST only'); }
+    const _ip = (req.socket && req.socket.remoteAddress) || 'unknown';
+    if(rateLimited(_ip)){ res.writeHead(429); return res.end('{"error":"rate limited"}'); }
     let body=''; req.on('data',d=>{ body+=d; if(body.length>65536) req.destroy(); });
     req.on('end', async ()=>{
       res.setHeader('Content-Type','application/json');
