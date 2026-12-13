@@ -117,6 +117,7 @@ module.exports = {
 				let existingLink = null;
 				let syncMessage = null; // Holds the message for role sync status
 				let finalLinkStatus = '';
+				let warnEmbeds = [];
 
 				try {
 					// 1. Permissions and Group Checks
@@ -154,6 +155,12 @@ module.exports = {
 						db.prepare('INSERT INTO linked_channels (channel_id, guild_id, group_id, webhook_url, direction, allow_auto_role_creation) VALUES (?, ?, ?, ?, ?, ?)').run(channelId, guildId, group.group_id, webhookUrl, direction, allowAutoRole);
 
 						finalLinkStatus = `✅ This channel has been successfully linked to the global "**${groupName}**" group with direction set to **${direction}**.`;
+					}
+
+					// Duplicate-receive warning (orange, does not block the link)
+					const recvCount = db.prepare("SELECT COUNT(*) c FROM linked_channels WHERE group_id=? AND guild_id=? AND direction IN ('BOTH','RECEIVE_ONLY')").get(group.group_id, guildId).c;
+					if (direction !== 'SEND_ONLY' && recvCount > 1) {
+						warnEmbeds.push(new EmbedBuilder().setColor('#FF8C00').setTitle('\u26A0\uFE0F\uD83D\uDCE3 Caution: duplicate messages likely').setDescription(`This server now has **${recvCount}** channels set to receive from **${groupName}**. Every relayed message will be posted **${recvCount} times** in this server. Set the extra channels to **Send Only** with \`/relay set_direction\`, or unlink them, to stop the duplicates.`));
 					}
 
 					// 3. Role Syncing and Final Status Logic
@@ -206,11 +213,11 @@ module.exports = {
 						}
 
 						// 4. Edit the FINAL DEFERRED REPLY (the main interaction message) one last time.
-						await interaction.editReply({ content: finalLinkStatus + finalSyncStatus });
+						await interaction.editReply({ content: finalLinkStatus + finalSyncStatus, embeds: warnEmbeds });
 
 					} else {
 						// If sync is NOT allowed, just ensure the original deferral is edited with the simple final status.
-						await interaction.editReply({ content: finalLinkStatus });
+						await interaction.editReply({ content: finalLinkStatus, embeds: warnEmbeds });
 					}
 				} catch (error) {
 					// This catches errors like DB failures, Group lookup failures, etc.
