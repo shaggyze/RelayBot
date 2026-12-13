@@ -4,7 +4,10 @@ const path = require('path');
 const Database = require('better-sqlite3');
 
 // --- Define Paths and Detect Environment ---
-const volumePath = '/data';
+// RELAYBOT_DATA_DIR overrides the data directory. Railway/Docker leave it unset
+// and use the /data volume; a bare host where /data is not the bot's volume sets
+// it (e.g. to the working dir) so the DB is not written under a foreign /data.
+const volumePath = process.env.RELAYBOT_DATA_DIR || '/data';
 const dbName = 'database.db';
 let dbPath;
 

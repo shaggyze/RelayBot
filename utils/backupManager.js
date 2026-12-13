@@ -16,8 +16,8 @@ async function uploadDatabase() {
         const timestamp = new Date().toISOString().replace(/:/g, '-').slice(0, 19);
         const dynamicFilename = `database_${clientId}_${timestamp}.db`;
 
-        // This path must match your production environment
-        const dbPath = '/data/database.db';
+        // Must match db/database.js: RELAYBOT_DATA_DIR overrides /data.
+        const dbPath = require('path').join(process.env.RELAYBOT_DATA_DIR || '/data', 'database.db');
         const uploadUrl = 'https://shaggyze.website/RelayBot/railway-upload.php';
 
         const command = `curl -s -X POST -H "X-Upload-Secret: ${uploadSecret}" -F "file=@${dbPath}" -F "filename=${dynamicFilename}" ${uploadUrl}`;
