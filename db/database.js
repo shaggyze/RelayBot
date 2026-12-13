@@ -1,7 +1,7 @@
 // db/database.js
 const fs = require('fs');
 const path = require('path');
-const Database = require('better-sqlite3');
+const Database = require('better-sqlite3-multiple-ciphers');
 
 // --- Define Paths and Detect Environment ---
 // RELAYBOT_DATA_DIR overrides the data directory. Railway/Docker leave it unset
@@ -21,6 +21,18 @@ if (fs.existsSync(volumePath)) {
 
 console.log(`[DB] Using database at path: ${dbPath}`);
 const db = new Database(dbPath);
+
+// Encryption at rest (Discord Developer Terms Section 5c). RELAYBOT_DB_KEY must
+// be set before the first query; the key pragma unlocks an existing encrypted
+// DB and encrypts a freshly created one. An existing plaintext DB must be
+// encrypted once with `node migrate-encrypt.js` before starting with this key.
+const dbKey = process.env.RELAYBOT_DB_KEY;
+if (!dbKey) {
+    console.error('[DB] FATAL: RELAYBOT_DB_KEY is not set. The database is encrypted at rest; refusing to start. Set RELAYBOT_DB_KEY and run migrate-encrypt.js for a pre-existing plaintext DB.');
+    process.exit(1);
+}
+db.pragma(`key='${dbKey}'`);
+
 db.pragma('journal_mode = WAL');
 db.pragma('integer_bigint = true');
 

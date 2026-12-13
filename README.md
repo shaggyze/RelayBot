@@ -191,7 +191,13 @@ npm install
   
   # The ID of your private/developer/support server
   DEV_GUILD_ID=1397170407580237944
+
+  # Required. The database is encrypted at rest (Discord Developer Terms 5c).
+  # Generate once with: openssl rand -hex 32  — then keep it safe and unchanged.
+  # Losing this key makes the database unreadable; the bot will not start without it.
+  RELAYBOT_DB_KEY=64_hex_characters_here
   ```
+  - Upgrading an existing bot with a plaintext `database.db`? Set `RELAYBOT_DB_KEY`, then run `node migrate-encrypt.js ./database.db` once while the bot is stopped to encrypt it in place.
 
 **5. Deploy Slash Commands:**
 Run this command once to register the bot's slash commands with Discord.
