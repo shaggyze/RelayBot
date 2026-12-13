@@ -12,7 +12,9 @@ const DIRS = ['BOTH', 'SEND_ONLY', 'RECEIVE_ONLY'];
 try { db.exec(`CREATE TABLE IF NOT EXISTS panel_audit (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, actor_id TEXT, is_owner INTEGER, action TEXT, params TEXT, result TEXT)`); } catch(e){ console.error('[API] audit table:', e.message); }
 const MUTATING = new Set(['set_direction','set_brand','toggle_webhook_relay','set_cross_mentions','set_cross_replies','block','unblock','map_role','kick_server','create_group','delete_group','link_channel','unlink_channel','send_message','supporter_refresh']);
 const _auditStmt = db.prepare('INSERT INTO panel_audit (ts, actor_id, is_owner, action, params, result) VALUES (?,?,?,?,?,?)');
-function audit(a, action, params, out){ try { const p = { ...(params||{}) }; if (p.content) p.content = String(p.content).slice(0,200); if (p.secret) delete p.secret; _auditStmt.run(Date.now(), a.user_id||null, a.is_owner?1:0, action, JSON.stringify(p), JSON.stringify(out).slice(0,500)); } catch(e){} }
+const AUDIT_KEEP = 200;
+const _auditPruneStmt = db.prepare('DELETE FROM panel_audit WHERE id NOT IN (SELECT id FROM panel_audit ORDER BY id DESC LIMIT ?)');
+function audit(a, action, params, out){ try { const p = { ...(params||{}) }; if (p.content) p.content = String(p.content).slice(0,200); if (p.secret) delete p.secret; _auditStmt.run(Date.now(), a.user_id||null, a.is_owner?1:0, action, JSON.stringify(p), JSON.stringify(out).slice(0,500)); _auditPruneStmt.run(AUDIT_KEEP); } catch(e){} }
 try { db.exec(`CREATE TABLE IF NOT EXISTS name_cache (id TEXT PRIMARY KEY, kind TEXT, name TEXT, updated_at INTEGER)`); } catch(e){ console.error('[API] name_cache:', e.message); }
 const _memName = new Map(); // id -> {name, exp}  (L1, 5 min)
 const _nameGetStmt = db.prepare('SELECT name, updated_at FROM name_cache WHERE id=?');
@@ -103,7 +105,10 @@ async function handle(client, action, p, a){
       if(!(a.is_owner || admins(a).includes(ch.guildId) || canGroup(g,a))) return {error:'forbidden'};
       let wh; try{ wh=await ch.createWebhook({name:'RelayBot'}); }catch(e){ return {error:'webhook create failed: '+e.message}; }
       db.prepare('INSERT INTO linked_channels (channel_id, guild_id, group_id, webhook_url, direction) VALUES (?,?,?,?,?)').run(p.channel_id, ch.guildId, g.group_id, wh.url, dir);
-      return { ok:true, linked:p.channel_id, direction:dir };
+      const out = { ok:true, linked:p.channel_id, direction:dir };
+      const recvN = db.prepare("SELECT COUNT(*) c FROM linked_channels WHERE group_id=? AND guild_id=? AND direction IN ('BOTH','RECEIVE_ONLY')").get(g.group_id, ch.guildId).c;
+      if (dir !== 'SEND_ONLY' && recvN > 1) out.warning = `This server now has ${recvN} channels receiving from "${g.group_name}". Every relayed message will post ${recvN} times here (duplicate messages). Set the extras to SEND_ONLY or unlink them.`;
+      return out;
     }
     case 'send_message': {
       const content=String(p.content||'').slice(0,1900); if(!content) return {error:'content required'};
@@ -143,7 +148,7 @@ async function handle(client, action, p, a){
     }
     case 'get_audit': {
       if(!a.is_owner) return {error:'forbidden'};
-      const rows = db.prepare('SELECT ts, actor_id, is_owner, action, params, result FROM panel_audit ORDER BY id DESC LIMIT 200').all();
+      const rows = db.prepare('SELECT ts, actor_id, is_owner, action, params, result FROM panel_audit ORDER BY id DESC LIMIT ?').all(AUDIT_KEEP);
       return { ok:true, count:rows.length, entries: rows };
     }
     case 'resolve': {
