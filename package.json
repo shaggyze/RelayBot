@@ -5,7 +5,8 @@
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
-    "deploy": "node deploy-commands.js"
+    "deploy": "node deploy-commands.js",
+    "test": "node test/smoke.test.js"
   },
   "dependencies": {
     "@discordjs/rest": "^1.7.1",
